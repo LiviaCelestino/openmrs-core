@@ -632,22 +632,7 @@ public class ORUR01Handler implements Application {
 		obs.setCreator(encounter.getCreator());
 		obs.setDateCreated(encounter.getDateCreated());
 		
-		// set comments if there are any
-		StringBuilder comments = new StringBuilder();
-		ORU_R01_OBSERVATION parent = (ORU_R01_OBSERVATION) obx.getParent();
-		// iterate over all OBX NTEs
-		for (int i = 0; i < parent.getNTEReps(); i++) {
-			for (FT obxComment : parent.getNTE(i).getComment()) {
-				if (comments.length() > 0) {
-					comments.append(" ");
-				}
-				comments = comments.append(obxComment.getValue());
-			}
-		}
-		// only set comments if there are any
-		if (StringUtils.hasText(comments.toString())) {
-			obs.setComment(comments.toString());
-		}
+		addCommentsToObservation(obx, obs);
 		
 		Type obx5 = values[0].getData();
 		if ("NM".equals(hl7Datatype)) {
@@ -823,6 +808,30 @@ public class ORUR01Handler implements Application {
 		return obs;
 	}
 	
+	/**
+	 * Adds comments from the NTE segments associated with an OBX observation.
+	 *
+	 * @param obx the HL7 observation
+	 * @param obs the OpenMRS observation
+	 */
+	private void addCommentsToObservation(OBX obx, Obs obs) {
+		StringBuilder comments = new StringBuilder();
+		ORU_R01_OBSERVATION parent = (ORU_R01_OBSERVATION) obx.getParent();
+
+		for (int i = 0; i < parent.getNTEReps(); i++) {
+			for (FT obxComment : parent.getNTE(i).getComment()) {
+				if (comments.length() > 0) {
+					comments.append(" ");
+				}
+				comments.append(obxComment.getValue());
+			}
+		}
+
+		if (StringUtils.hasText(comments.toString())) {
+			obs.setComment(comments.toString());
+		}
+	}
+
 	/**
 	 * Derive a concept name from the CWE component of an hl7 message.
 	 *
