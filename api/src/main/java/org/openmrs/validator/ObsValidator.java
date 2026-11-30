@@ -164,56 +164,28 @@ public class ObsValidator implements Validator {
 			ConceptDatatype dt = c.getDatatype();
 			if (dt != null) {
 				if (dt.isBoolean() && obs.getValueBoolean() == null) {
-					if (atRootNode) {
-						errors.rejectValue("valueBoolean", "error.null");
-					} else {
-						errors.rejectValue("groupMembers", "Obs.error.inGroupMember");
-					}
+					rejectValueForObsNode(errors, "valueBoolean", "error.null", atRootNode);
 				} else if (dt.isCoded() && obs.getValueCoded() == null) {
-					if (atRootNode) {
-						errors.rejectValue("valueCoded", "error.null");
-					} else {
-						errors.rejectValue("groupMembers", "Obs.error.inGroupMember");
-					}
+					rejectValueForObsNode(errors, "valueCoded", "error.null", atRootNode);
 				} else if ((dt.isDateTime() || dt.isDate() || dt.isTime()) && obs.getValueDatetime() == null) {
-					if (atRootNode) {
-						errors.rejectValue("valueDatetime", "error.null");
-					} else {
-						errors.rejectValue("groupMembers", "Obs.error.inGroupMember");
-					}
+					rejectValueForObsNode(errors, "valueDatetime", "error.null", atRootNode);
 				} else if (dt.isNumeric() && obs.getValueNumeric() == null) {
-					if (atRootNode) {
-						errors.rejectValue("valueNumeric", "error.null");
-					} else {
-						errors.rejectValue("groupMembers", "Obs.error.inGroupMember");
-					}
+					rejectValueForObsNode(errors, "valueNumeric", "error.null", atRootNode);
 				} else if (dt.isNumeric()) {
 					ConceptNumeric cn = Context.getConceptService().getConceptNumeric(c.getConceptId());
 					// If the concept numeric is not precise, the value cannot be a float, so raise an error 
 					if (!cn.getAllowDecimal() && Math.ceil(obs.getValueNumeric()) != obs.getValueNumeric()) {
-						if (atRootNode) {
-							errors.rejectValue("valueNumeric", "Obs.error.precision");
-						} else {
-							errors.rejectValue("groupMembers", "Obs.error.inGroupMember");
-						}
+						rejectValueForObsNode(errors, "valueNumeric", "Obs.error.precision", atRootNode);
 					}
 					
 					validateConceptReferenceRange(obs, errors, atRootNode);
 				} else if (dt.isText() && obs.getValueText() == null) {
-					if (atRootNode) {
-						errors.rejectValue("valueText", "error.null");
-					} else {
-						errors.rejectValue("groupMembers", "Obs.error.inGroupMember");
-					}
+					rejectValueForObsNode(errors, "valueText", "error.null", atRootNode);
 				}
 				
 				//If valueText is longer than the maxlength, raise an error as well.
 				if (dt.isText() && obs.getValueText() != null && obs.getValueText().length() > VALUE_TEXT_MAX_LENGTH) {
-					if (atRootNode) {
-						errors.rejectValue("valueText", "error.exceededMaxLengthOfField");
-					} else {
-						errors.rejectValue("groupMembers", "Obs.error.inGroupMember");
-					}
+					rejectValueForObsNode(errors, "valueText", "error.exceededMaxLengthOfField", atRootNode);
 				}
 			} else { // dt is null
 				errors.rejectValue("concept", "must have a datatype");
@@ -245,6 +217,14 @@ public class ObsValidator implements Validator {
 			        && !obs.getValueDrug().getConcept().equals(obs.getValueCoded())) {
 				errors.rejectValue("valueDrug", "Obs.error.invalidDrug");
 			}
+		}
+	}
+
+	private void rejectValueForObsNode(Errors errors, String field, String errorCode, boolean atRootNode) {
+		if (atRootNode) {
+			errors.rejectValue(field, errorCode);
+		} else {
+			errors.rejectValue("groupMembers", "Obs.error.inGroupMember");
 		}
 	}
 
