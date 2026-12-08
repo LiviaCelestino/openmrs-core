@@ -960,25 +960,7 @@ public class Obs extends BaseFormRecordableOpenmrsData {
 			if ("BIT".equals(abbrev)) {
 				return getValueAsBoolean() == null ? "" : getValueAsBoolean().toString();
 			} else if ("CWE".equals(abbrev)) {
-				if (getValueCoded() == null) {
-					return "";
-				}
-				if (getValueDrug() != null) {
-					return getValueDrug().getFullName(locale);
-				} else {
-					ConceptName codedName = getValueCodedName();
-					if (codedName != null) {
-						return getValueCoded().getName(locale, false).getName();
-					} else {
-						ConceptName fallbackName = getValueCoded().getName();
-						if (fallbackName != null) {
-							return fallbackName.getName();
-						} else {
-							return "";
-						}
-						
-					}
-				}
+				return getCodedValueAsString(locale, true);
 			} else if ("NM".equals(abbrev) || "SN".equals(abbrev)) {
 				if (getValueNumeric() == null) {
 					return "";
@@ -1005,12 +987,7 @@ public class Obs extends BaseFormRecordableOpenmrsData {
 			} else if ("ST".equals(abbrev)) {
 				return getValueText();
 			} else if ("ED".equals(abbrev) && getValueComplex() != null) {
-				String[] valuesComplex = getValueComplex().split("\\|");
-				for (String value : valuesComplex) {
-					if (StringUtils.isNotEmpty(value)) {
-						return value.trim();
-					}
-				}
+				return getValueComplexTitle();
 			}
 		}
 		
@@ -1018,16 +995,7 @@ public class Obs extends BaseFormRecordableOpenmrsData {
 		if (getValueNumeric() != null) {
 			return df.format(getValueNumeric());
 		} else if (getValueCoded() != null) {
-			if (getValueDrug() != null) {
-				return getValueDrug().getFullName(locale);
-			} else {
-				ConceptName valudeCodedName = getValueCodedName();
-				if (valudeCodedName != null) {
-					return valudeCodedName.getName();
-				} else {
-					return "";
-				}
-			}
+			return getCodedValueAsString(locale, false);
 		} else if (getValueDatetime() != null) {
 			return Format.format(getValueDatetime(), locale, FORMAT_TYPE.DATE);
 		} else if (getValueText() != null) {
@@ -1050,12 +1018,7 @@ public class Obs extends BaseFormRecordableOpenmrsData {
 		// returns the title portion of the valueComplex
 		// which is everything before the first bar '|' character.
 		if (getValueComplex() != null) {
-			String[] valuesComplex = getValueComplex().split("\\|");
-			for (String value : valuesComplex) {
-				if (StringUtils.isNotEmpty(value)) {
-					return value.trim();
-				}
-			}
+			return getValueComplexTitle();
 		}
 		
 		return "";
@@ -1270,5 +1233,54 @@ public class Obs extends BaseFormRecordableOpenmrsData {
 	 */
 	public void setReferenceRange(ObsReferenceRange referenceRange) {
 		this.referenceRange = referenceRange;
+	}
+
+	/**
+	 * Returns the first non-empty part of the complex value.
+	 *
+	 * @return the first non-empty part of valueComplex, or an empty string
+	 */
+	private String getValueComplexTitle() {
+		if (getValueComplex() != null) {
+			String[] valuesComplex = getValueComplex().split("\\|");
+			for (String value : valuesComplex) {
+				if (StringUtils.isNotEmpty(value)) {
+					return value.trim();
+				}
+			}
+		}
+
+		return "";
+	}
+
+	/**
+	 * Returns the string representation of a coded value.
+	 *
+	 * @param locale           locale used to retrieve the coded concept name
+	 * @param useLocalizedName whether to retrieve the localized coded name
+	 * @return the coded value as a string
+	 */
+	private String getCodedValueAsString(Locale locale, boolean useLocalizedName) {
+		if (getValueCoded() == null) {
+			return "";
+		}
+
+		if (getValueDrug() != null) {
+			return getValueDrug().getFullName(locale);
+		}
+
+		if (useLocalizedName) {
+			ConceptName codedName = getValueCodedName();
+
+			if (codedName != null) {
+				return getValueCoded().getName(locale, false).getName();
+			}
+
+			ConceptName fallbackName = getValueCoded().getName();
+			return fallbackName != null ? fallbackName.getName() : "";
+		}
+
+		ConceptName codedName = getValueCodedName();
+		return codedName != null ? codedName.getName() : "";
 	}
 }
