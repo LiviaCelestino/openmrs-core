@@ -68,6 +68,74 @@ public class ConceptValidatorChangeSet implements CustomTaskChange {
 	private Locale defaultLocale = new Locale("en");
 	
 	private List<Locale> allowedLocales = null;
+
+	/**
+	 * Adds warnings for concept names that are duplicated across concepts
+	 * in the same locale.
+	 *
+	 * @param localeDuplicateNamesMap map containing duplicated names grouped by
+	 *                                locale
+	 */
+	private void addDuplicateNameWarnings(Map<Locale, Set<String>> localeDuplicateNamesMap) {
+		if (MapUtils.isEmpty(localeDuplicateNamesMap)) {
+			return;
+		}
+
+		for (Map.Entry<Locale, Set<String>> entry : localeDuplicateNamesMap.entrySet()) {
+			if (CollectionUtils.isEmpty(entry.getValue())) {
+				continue;
+			}
+
+			for (String duplicateName : entry.getValue()) {
+				updateWarnings.add("Concept Name '" + duplicateName + "' was found multiple times in locale '"
+						+ entry.getKey() + "'");
+			}
+		}
+	}
+
+	/**
+	 * Sets the default locale for concept names that do not have a locale
+	 * and ensures that one of them is fully specified when necessary.
+	 *
+	 * @param namesWithNoLocale     concept names without a locale
+	 * @param hasFullySpecifiedName whether the concept already has a fully
+	 *                              specified name
+	 * @param conceptId             the concept identifier
+	 * @return whether a fully specified name exists after processing
+	 */
+	private boolean processNamesWithoutLocale(List<ConceptName> namesWithNoLocale,
+			boolean hasFullySpecifiedName, Integer conceptId) {
+
+		if (CollectionUtils.isEmpty(namesWithNoLocale)) {
+			return hasFullySpecifiedName;
+		}
+
+		for (ConceptName conceptName : namesWithNoLocale) {
+			conceptName.setLocale(defaultLocale);
+			reportUpdatedName(conceptName, "The locale for ConceptName with id " + conceptName.getConceptNameId()
+					+ " (" + conceptName.getName() + ") has been set to '" + defaultLocale.getDisplayName() + "'");
+
+			if (!hasFullySpecifiedName) {
+				conceptName.setConceptNameType(ConceptNameType.FULLY_SPECIFIED);
+				hasFullySpecifiedName = true;
+				reportUpdatedName(conceptName, "ConceptName with id " + conceptName.getConceptNameId() + " ("
+						+ conceptName.getName() + ") in locale '" + defaultLocale.getDisplayName()
+						+ "' has been set as the fully specified name for concept with id : " + conceptId);
+			} else {
+				conceptName.setLocalePreferred(false);
+				reportUpdatedName(conceptName, "ConceptName with id " + conceptName.getConceptNameId() + " ("
+						+ conceptName.getName() + ") is no longer marked as preferred because it had no locale");
+
+				if (conceptName.isFullySpecifiedName() || conceptName.isShort()) {
+					conceptName.setConceptNameType(null);
+					reportUpdatedName(conceptName, "The name '" + conceptName.getName() + "' in locale '"
+							+ conceptName.toString() + "' has been converted to a synonym because it had no locale");
+				}
+			}
+		}
+
+		return hasFullySpecifiedName;
+	}
 	
 	/**
 	 * @see CustomTaskChange#execute(Database)
@@ -287,33 +355,8 @@ public class ConceptValidatorChangeSet implements CustomTaskChange {
 			
 			//set default locale for names with no locale, if there was no fully specified name for the current concept,
 			//set the first name found as the fully specified and drop locale preferred mark and short name concept name type
-			if (!CollectionUtils.isEmpty(namesWithNoLocale)) {
-				for (ConceptName conceptName : namesWithNoLocale) {
-					conceptName.setLocale(defaultLocale);
-					reportUpdatedName(conceptName, "The locale for ConceptName with id " + conceptName.getConceptNameId()
-					        + " (" + conceptName.getName() + ") has been set to '" + defaultLocale.getDisplayName() + "'");
-					if (!hasFullySpecifiedName) {
-						conceptName.setConceptNameType(ConceptNameType.FULLY_SPECIFIED);
-						hasFullySpecifiedName = true;
-						reportUpdatedName(conceptName, "ConceptName with id " + conceptName.getConceptNameId() + " ("
-						        + conceptName.getName() + ") in locale '" + defaultLocale.getDisplayName()
-						        + "' has been set as the fully specified name for concept with id : " + conceptId);
-					}
-					//convert to a synonym and should not be preferred, this will avoid inconsistencies, in case
-					//already short, fully specified and preferred names exist
-					else {
-						conceptName.setLocalePreferred(false);
-						reportUpdatedName(conceptName, "ConceptName with id " + conceptName.getConceptNameId() + " ("
-						        + conceptName.getName() + ") is no longer marked as preferred because it had no locale");
-						if (conceptName.isFullySpecifiedName() || conceptName.isShort()) {
-							conceptName.setConceptNameType(null);
-							reportUpdatedName(conceptName, "The name '" + conceptName.getName() + "' in locale '"
-							        + conceptName.toString() + "' has been converted to a synonym because it had no locale");
-						}
-					}
-					
-				}
-			}
+			hasFullySpecifiedName = processNamesWithoutLocale(
+					namesWithNoLocale, hasFullySpecifiedName, conceptId);
 			
 			if (!hasFullySpecifiedName) {
 				updateWarnings.add("Concept with id: " + conceptId + " has no fully specified name");
@@ -321,19 +364,7 @@ public class ConceptValidatorChangeSet implements CustomTaskChange {
 			
 		}
 		
-		if (!MapUtils.isEmpty(localeDuplicateNamesMap)) {
-			for (Map.Entry<Locale, Set<String>> entry : localeDuplicateNamesMap.entrySet()) {
-				//no duplicates found in the locale
-				if (CollectionUtils.isEmpty(entry.getValue())) {
-					continue;
-				}
-				
-				for (String duplicateName : entry.getValue()) {
-					updateWarnings.add("Concept Name '" + duplicateName + "' was found multiple times in locale '"
-					        + entry.getKey() + "'");
-				}
-			}
-		}
+		addDuplicateNameWarnings(localeDuplicateNamesMap);
 		
 		logMessages.add("Number of Updated ConceptNames: " + updatedConceptNames.size());
 	}
